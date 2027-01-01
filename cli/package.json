@@ -25,5 +25,13 @@
     "cli"
   ],
   "homepage": "https://crepusa.xyz",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crepusa/crepusa.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/crepusa/crepusa/issues"
+  }
 }

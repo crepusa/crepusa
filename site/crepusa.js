@@ -157,7 +157,7 @@
     post: "A provider posts 220 H100 hours at $2.05 and locks a $902 bond, twice the quote. The book re-sorts cheapest first.",
     fill: "A renter takes 3 hours, pastes an SSH public key and pays $6.15 into escrow. The 10-minute endpoint clock starts.",
     deliver: "The provider agent (terminal, bottom right) adds the key, posts the endpoint, then beats and claims on-chain. Sped up 2×.",
-    slash: "The agent stops and a heartbeat is missed. The renter slashes and gets $18.43 back: the unserved payment plus the 2× bond.",
+    slash: "The agent stops and a heartbeat is missed. The renter slashes and gets $18.21 back: the unserved payment plus the 2× bond.",
     index: "Anyone can print once 15 minutes have passed: the cheapest 500 fillable hours, weighted by depth, become the new point.",
     perp: "With four full prints in the last hour the perp is live: a 400-hour long opens at the skewed price, then closes.",
   };

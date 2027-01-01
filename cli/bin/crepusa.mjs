@@ -67,11 +67,11 @@ async function lastPrints(dep, k) {
 function help() {
   console.log(`${accent(bold('crepusa'))} ${dim('· the price of a GPU hour, set by quotes you can actually take')}
 
-  npx crepusa-cli               the index: last print, live preview, book size
-  npx crepusa-cli book          open quotes, cheapest first
-  npx crepusa-cli prints [n]    the last n index prints (default 10)
-  npx crepusa-cli perp          perp mark, funding and open interest
-  npx crepusa-cli contracts     contract addresses and explorer links
+  crepusa               the index: last print, live preview, book size
+  crepusa book          open quotes, cheapest first
+  crepusa prints [n]    the last n index prints (default 10)
+  crepusa perp          perp mark, funding and open interest
+  crepusa contracts     contract addresses and explorer links
   add --json to any command for the raw data
 
   ${dim('Read only. Nothing to sign, nothing to connect. Robinhood Chain via ' + SITE)}`)
@@ -94,7 +94,7 @@ async function index() {
   console.log('  ' + pad('Fills', 22) + lpad(n(counts.fills), 12))
   console.log('  ' + pad('Index prints', 22) + lpad(n(counts.prints), 12))
   if (live.depth < 500) console.log('\n  ' + dim('Under 500 fillable hours the print is flagged thin and the perp stays frozen.'))
-  console.log('\n  ' + dim(`npx crepusa-cli book   ·   ${SITE}/app`) + '\n')
+  console.log('\n  ' + dim(`crepusa book   ·   ${SITE}/app`) + '\n')
 }
 
 async function book() {

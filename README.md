@@ -32,14 +32,14 @@ A keeper prints the index every 15 minutes. The book fills as GPU providers post
 | `agent/provider.mjs` | runs on a GPU machine: installs renter keys, delivers, beats, claims, finishes |
 | `agent/keeper.mjs` | prints the index and slashes missed deadlines |
 | `site/` | landing page and app (static, no build step) |
-| `cli/` | `npx crepusa-cli`: the index, the book and the perp from your terminal (read only) |
+| `cli/` | `node cli/bin/crepusa.mjs`: the index, the book and the perp from your terminal (read only) |
 
 ## From your terminal
 
 ```sh
-npx crepusa-cli           # the index
-npx crepusa-cli book      # open quotes, cheapest first
-npx crepusa-cli perp      # mark, funding, open interest
+node cli/bin/crepusa.mjs           # the index
+node cli/bin/crepusa.mjs book      # open quotes, cheapest first
+node cli/bin/crepusa.mjs perp      # mark, funding, open interest
 ```
 
 ## Run the tests

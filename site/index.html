@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crepusa — The price of a GPU hour, set by quotes you can take</title>
+  <meta name="description" content="Crepusa prices GPU hours from bonded, fillable quotes. Providers post binding offers backed by a 2x bond; every 15 minutes the cheapest 500 fillable hours set the index." />
+  <link rel="icon" href="/favicon.ico?v=6" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=6" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6" />
+  <meta property="og:title" content="Crepusa" />
+  <meta property="og:description" content="The price of a GPU hour, set by quotes you can take." />
+  <meta property="og:image" content="https://crepusa.xyz/img/og.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:image" content="https://crepusa.xyz/img/og.jpg?v=2" />
+  <meta property="og:url" content="https://crepusa.xyz/" />
+  <link rel="canonical" href="https://crepusa.xyz/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preload" href="fonts/PlusJakartaSans-700.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="crepusa.css" />
+  <link rel="stylesheet" href="depth.css" />
+  <link rel="stylesheet" href="compact.css" />
+</head>
+<body>
+
+  <!-- ============ HERO ============ -->
+  <section id="top" class="hero backdrop" style="--bg:url('img/hero.jpg')">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <header class="nav">
+      <div class="wrap nav-row">
+        <a href="#top" class="brand" aria-label="Crepusa home">
+          <img class="mark coin" src="img/coin-128.png?v=6" width="40" height="40" alt="" />
+          <span>CREPUSA</span>
+        </a>
+        <nav class="nav-links" aria-label="Main">
+          <a href="#how">HOW IT WORKS</a>
+          <a href="#demo" hidden>DEMO</a>
+          <a href="#perp">PERP</a>
+          <a href="/app#index">INDEX</a>
+          <a href="#rules">RULES</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="nav-right">
+          
+          <div class="ca soon" id="caChip" title="Contract address is published at launch"><span class="ca-k">$CREPUSA</span><span class="ca-addr">CA coming soon</span><button type="button" class="ca-copy" hidden aria-label="Copy the contract address"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><a class="ca-buy" hidden target="_blank" rel="noopener">Buy</a></div>
+          <a href="/app" class="btn-ghost">OPEN THE BOOK</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="wrap hero-main">
+      <div class="pillars">
+        <p>BONDED</p>
+        <p>FILLABLE</p>
+        <img class="mark big coin" src="img/coin-640.png?v=6" width="160" height="160" alt="Crepusa coin" />
+        <p>STREAMED</p>
+        <p>INDEXED</p>
+      </div>
+
+      <div class="hero-copy">
+        <h1>“The price of a GPU hour, set by quotes you can actually take”</h1>
+        <p class="lede">Providers post binding offers backed by a 2× bond. Anyone can fill them. Every 15 minutes, the cheapest 500 fillable hours become the index.</p>
+        <span class="rule"></span>
+        <a href="#how" class="btn-solid"><span>SEE HOW IT WORKS</span><span class="arr" aria-hidden="true">→</span></a>
+        <button type="button" class="ca-mobile" id="caMobile" hidden aria-label="Copy the contract address"></button>
+        <a class="ca-mobile-buy" id="caMobileBuy" hidden target="_blank" rel="noopener">Buy $CREPUSA →</a>
+      </div>
+    </div>
+
+    <div class="wrap status">
+      <div class="mono">
+        <span id="slotLabel">NEXT PRINT SLOT</span> <b id="slot">--:--</b>
+        <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </div>
+      <a href="#how" class="scroll">SCROLL TO EXPLORE ↓</a>
+      <div class="mono dim" id="liveIdx">ROBINHOOD CHAIN · INDEX LIVE AT LAUNCH</div>
+    </div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section id="how" class="how">
+    <div class="wrap-n">
+      <div class="how-head">
+        <div class="chip"><span>★</span> HOW IT WORKS</div>
+        <h2>Built for a price <br />nobody can fake</h2>
+        <p>Six steps, from a provider's offer to the number a perp can settle on.</p>
+      </div>
+
+      <div class="flow" id="flow">
+        <svg class="wires" id="wires" aria-hidden="true"></svg>
+
+        <article class="node" data-node="post">
+          <div class="node-top"><span class="ic">◎</span><span>Post a quote</span><span class="step">1</span></div>
+          <h3>Binding GPU-hour offers</h3>
+          <p>A provider lists H100 hours at a USDG price per hour and locks a bond worth 2× the quote.</p>
+          <span class="tag"><b>●</b> bond 2×</span>
+        </article>
+        <article class="node" data-node="fill">
+          <div class="node-top"><span class="ic">▲</span><span>Fill</span><span class="step">2</span></div>
+          <h3>Anyone can take it</h3>
+          <p>A renter takes any open quote at the posted price and hands over an SSH public key.</p>
+          <span class="tag"><b>⇄</b> filled</span>
+        </article>
+        <article class="node" data-node="stream">
+          <div class="node-top"><span class="ic">▣</span><span>Stream</span><span class="step">3</span></div>
+          <h3>Pay by the minute</h3>
+          <p>Payment sits in escrow and streams to the provider for each minute the machine is proven up.</p>
+        </article>
+        <article class="node" data-node="prove">
+          <div class="node-top"><span class="ic">❖</span><span>Prove</span><span class="step">4</span></div>
+          <h3>Credentials and heartbeats</h3>
+          <p>The provider's agent installs the key and posts the endpoint within 10 minutes, then beats on-chain every 5.</p>
+          <span class="tag"><b>✓</b> or slash</span>
+        </article>
+        <article class="node" data-node="slash">
+          <div class="node-top"><span class="ic">✦</span><span>Slash</span><span class="step">5</span></div>
+          <h3>Missed proof costs the bond</h3>
+          <p>A missed deadline refunds the renter plus the 2× bond. The provider is blacklisted for 7 days.</p>
+          <span class="tag"><b>◈</b> clean book</span>
+        </article>
+        <article class="node" data-node="index">
+          <div class="node-top"><span class="ic">✿</span><span>Print the index</span><span class="step">6</span></div>
+          <h3>Cheapest 500 fillable hours</h3>
+          <p>Every 15 minutes anyone can print the depth-weighted price of the cheapest 500 fillable hours.</p>
+        </article>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Steps">
+        <button type="button" role="tab" data-tab="post"><b><span class="ic">◎</span> Post a quote</b><small>2× bond locked</small></button>
+        <button type="button" role="tab" data-tab="fill"><b><span class="ic">▲</span> Fill</b><small>Open to anyone</small></button>
+        <button type="button" role="tab" data-tab="stream"><b><span class="ic">▣</span> Stream</b><small>Per-minute pay</small></button>
+        <button type="button" role="tab" data-tab="prove"><b><span class="ic">❖</span> Prove</b><small>10 min · 5 min</small></button>
+        <button type="button" role="tab" data-tab="slash"><b><span class="ic">✦</span> Slash</b><small>7-day blacklist</small></button>
+        <button type="button" role="tab" data-tab="index"><b><span class="ic">✿</span> Index</b><small>Every 15 min</small></button>
+      </div>
+      <p class="tab-note" id="tabNote" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- ============ DEMO ============ -->
+  <section id="demo" class="demo-sec" hidden>
+    <div class="wrap-n">
+      <div class="demo-head">
+        <div class="chip"><span>★</span> SEE IT RUN</div>
+        <h2>Every step, recorded in the app</h2>
+        <p>Real clicks against the Crepusa contracts on a local test chain, with the provider agent running for real.</p>
+      </div>
+      <div class="demo-tabs" role="tablist" aria-label="Demo films">
+        <button role="tab" type="button" data-film="post" aria-selected="true"><b>1</b> Post a quote</button>
+        <button role="tab" type="button" data-film="fill" aria-selected="false"><b>2</b> Fill</button>
+        <button role="tab" type="button" data-film="deliver" aria-selected="false"><b>3</b> Deliver &amp; beat</button>
+        <button role="tab" type="button" data-film="slash" aria-selected="false"><b>4</b> Slash</button>
+        <button role="tab" type="button" data-film="index" aria-selected="false"><b>5</b> Print the index</button>
+        <button role="tab" type="button" data-film="perp" aria-selected="false"><b>6</b> Trade the perp</button>
+      </div>
+      <div class="demo-frame">
+        <video id="demoVid" muted loop playsinline preload="none" poster="video/post.jpg?v=6" aria-label="Demo film"></video>
+      </div>
+      <p class="demo-cap" id="demoCap"></p>
+    </div>
+  </section>
+
+  <!-- ============ CTA ============ -->
+  <section id="cta" class="cta-sec grid-bg">
+    <div class="cta backdrop" style="--bg:url('img/hero.jpg')">
+      <h2>A GPU price you can <br />trade against</h2>
+      <p>One market to start: H100 80GB SXM, priced per GPU-hour in USDG on Robinhood Chain. The book is open to any provider with a machine and a bond.</p>
+      <a href="/app" class="btn-solid"><span>OPEN THE BOOK</span><span class="arr" aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <!-- ============ PERP ============ -->
+  <section id="perp" class="perp-sec">
+    <div class="wrap-n perp-grid">
+      <div class="perp-head">
+        <div class="chip"><span>★</span> THE PERP</div>
+        <h2>Long or short <br />the GPU hour</h2>
+        <p>The perp settles in USDG against an LP vault. It reads the index straight from the quote book, so its price can only be as good as the bonded quotes behind it.</p>
+        <a href="/app#perp" class="btn-ghost">OPEN THE PERP</a>
+      </div>
+      <dl class="perp-list">
+        <div><dt>Mark</dt><dd>The average of the last four prints, one hour. A single print cannot move it.</dd></div>
+        <div><dt>Entry price</dt><dd>The mark, or the live book if that is worse for you, moved by the skew between long and short size, plus a 0.10% fee to the vault.</dd></div>
+        <div><dt>Funding</dt><dd>Accrues every second. The heavier side pays, up to 0.10% of notional an hour at full skew.</dd></div>
+        <div><dt>Caps</dt><dd>5× leverage, liquidation under 5% margin, open interest per side at most half the vault.</dd></div>
+        <div><dt>Freeze</dt><dd>If any of the last four prints was thin or the newest is over 30 minutes old, no new positions open. Closing still works.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section id="faq" class="faq-sec grid-bg">
+    <div class="wrap-s">
+      <div class="center-head">
+        <h2>QUESTIONS, ANSWERED</h2>
+        <p>How the quote book, the bond and the index fit together.</p>
+      </div>
+      <div class="faq">
+        <div class="faq-item open">
+          <button type="button" aria-expanded="true"><span>WHAT MAKES A QUOTE “FILLABLE”?</span><i>−</i></button>
+          <div class="panel">It is live in the CrepusaBook contract, backed by a bond, not past its cancel time and not from a blacklisted provider. Anyone can take it at the posted price right now. Hours that are only advertised somewhere else never count.</div>
+        </div>
+        <div class="faq-item">
+          <button type="button" aria-expanded="false"><span>WHAT DO I GET WHEN I FILL?</span><i>+</i></button>
+          <div class="panel" hidden>You pay price × hours in USDG into escrow and give an SSH public key. The provider's agent adds your key to the machine and publishes the endpoint on-chain within 10 minutes. You connect with your own private key; nobody else can.</div>
+        </div>
+        <div class="faq-item">
+          <button type="button" aria-expanded="false"><span>WHAT HAPPENS IF THE MACHINE GOES DOWN?</span><i>+</i></button>
+          <div class="panel" hidden>The provider must post a heartbeat at least every 5 minutes. If one is missed, anyone can slash the fill: the provider keeps pay for the minutes it proved, you get the rest back plus the fill's 2× bond, and the provider's other quotes are pulled and it is blacklisted for 7 days.</div>
+        </div>
+        <div class="faq-item">
+          <button type="button" aria-expanded="false"><span>WHAT IF THE ENDPOINT DOES NOT WORK?</span><i>+</i></button>
+          <div class="panel" hidden>Within 30 minutes of delivery you can open a dispute. An arbiter, whose address is public in the contract, rules on it. If the provider is at fault, the time counts as unserved and the fill is slashed. The arbiter can only rule on disputed fills; it cannot move anyone's funds otherwise.</div>
+        </div>
+        <div class="faq-item">
+          <button type="button" aria-expanded="false"><span>HOW IS THE INDEX CALCULATED?</span><i>+</i></button>
+          <div class="panel" hidden>Every 15 minutes anyone can call print(). The contract sorts fillable quotes by price, takes the cheapest 500 GPU-hours and records their average weighted by hours. A quote only counts once it has been fillable for 15 minutes, and cancels take 15 minutes to clear, so a quote cannot appear or vanish right before a print. A book with fewer than 500 fillable hours prints a thin index.</div>
+        </div>
+        <div class="faq-item">
+          <button type="button" aria-expanded="false"><span>CAN A THIN BOOK BE MANIPULATED?</span><i>+</i></button>
+          <div class="panel" hidden>Thin prints are flagged on-chain, and the perp ignores them: it only opens positions when the last four prints, one hour, were all full 500-hour windows. Leverage is capped at 5×, open interest at half the vault, and the mark is a 1-hour average, not a single print. It also moves at most 2% per 15 minutes, so a burst of fake cheap quotes cannot jump it; and every fake quote can be filled by anyone, who then gets the GPU or the provider's bond.</div>
+        </div>
+        <div class="faq-item">
+          <button type="button" aria-expanded="false"><span>WHAT IS $CREPUSA?</span><i>+</i></button>
+          <div class="panel" hidden>The project's token on Robinhood Chain. The CrepusaBook and CrepusaPerp contracts settle in USDG and never touch $CREPUSA: you do not need it to rent a GPU, post a quote or trade the index, and holding it gives no claim on fees, bonds or the vault. Buybacks are made on the open market and burned on chain; every burn is listed on this page with its transaction.</div>
+        </div>
+        <div class="faq-item">
+          <button type="button" aria-expanded="false"><span>HOW DO I BUY $CREPUSA?</span><i>+</i></button>
+          <div class="panel" hidden>It launches on Pons, on Robinhood Chain, paired with ETH. You need a wallet that supports Robinhood Chain (chain id 4663) with some ETH on that network for the buy and for gas. At launch the contract address and a Buy link appear in the top bar of this site (under the headline on phones): copy the address from there, open the Buy link and check that the two match before you confirm.</div>
+        </div>
+        <div class="faq-item">
+          <button type="button" aria-expanded="false"><span>WHICH CONTRACT ADDRESS IS REAL?</span><i>+</i></button>
+          <div class="panel" hidden>Only the one shown on crepusa.xyz. Until launch the site says “CA coming soon”, so any address you see before then is not ours. Never take an address from replies, DMs or other sites, and ignore anyone offering a presale or an early allocation.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RULES ============ -->
+  <section id="rules" class="rules-sec">
+    <div class="wrap-m">
+      <h2 class="rules-h">A MARKET PRICE, <br />BUILT ON RULES</h2>
+      <div class="stats">
+        <div class="stat"><b>2×</b><span>BOND BEHIND EVERY QUOTE</span></div>
+        <div class="stat"><b>500 HRS</b><span>DEPTH WINDOW FOR EACH PRINT</span></div>
+        <div class="stat"><b>15 MIN</b><span>BETWEEN INDEX PRINTS</span></div>
+      </div>
+      <div class="guards">
+        <article class="guard">
+          <h3>For renters</h3>
+          <ul>
+            <li>Pay only for minutes the node is proven up</li>
+            <li>Slashed bond goes to you, not the protocol</li>
+            <li>Every fill and heartbeat is on-chain</li>
+          </ul>
+        </article>
+        <article class="guard">
+          <h3>For traders</h3>
+          <ul>
+            <li>Mark price is a 1-hour TWAP of the index</li>
+            <li>Leverage capped at 5×, open interest at half the vault</li>
+            <li>Trading freezes when depth runs thin</li>
+          </ul>
+        </article>
+      </div>
+      <div class="onchain" id="onchain">
+        <h3>On Robinhood Chain</h3>
+        <p id="onchainNote">The contracts are not deployed yet. Their addresses appear here, linked to the explorer, the moment they are.</p>
+        <div class="chain-stats" id="chainStats"></div>
+        <ul id="onchainList"></ul>
+        <h4>Latest index prints</h4>
+        <ul class="prints" id="printList"><li><span>Reading the chain…</span></li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BURNS (shown once there is a burn) ============ -->
+  <section id="burns" class="burns-sec" hidden>
+    <div class="wrap-m">
+      <div class="burns-head">
+        <h2>Burned, <i>on chain.</i></h2>
+        <div class="burns-stats"><div><b id="bnTotal">0</b><span>$CREPUSA burned</span></div><div><b id="bnPct">0%</b><span>of supply</span></div></div>
+      </div>
+      <ul class="bn-list" id="bnList"></ul>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap-m">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a href="#top" class="brand"><img class="mark coin" src="img/coin-128.png?v=6" width="40" height="40" alt="" /><span>CREPUSA</span></a>
+          <p>A GPU-hour price set by quotes you can take.</p>
+        </div>
+        <div class="foot-col"><h3>MARKET</h3><a href="/app">Quote book</a><a href="/app#index">Index</a><a href="/app#perp">Perp</a></div>
+        <div class="foot-col"><h3>PROVIDERS</h3><a href="/app#book">Post a quote</a><a href="#how" data-go="prove">Heartbeats</a><a href="#how" data-go="slash">Slashing</a></div>
+        <div class="foot-col"><h3>RESOURCES</h3><a href="#faq">FAQ</a><a href="#rules">Rules</a></div>
+        <div class="foot-col"><h3>TOKEN</h3><span>$CREPUSA</span><span class="soon">CA at launch</span></div>
+      </div>
+      <div class="foot-bar">
+        <span>© 2026 Crepusa. $CREPUSA is a community token: the contracts do not use it and it carries no claim on fees or funds. Not an investment, no promise of returns.</span>
+        <a href="#how">How it works</a>
+      </div>
+    </div>
+    <div class="watermark" aria-hidden="true">CREPUSA</div>
+  </footer>
+
+  <script src="crepusa.js"></script>
+  <script src="ca.js"></script>
+  <script src="depth.js"></script>
+</body>
+</html>

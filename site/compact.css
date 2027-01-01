@@ -1,0 +1,30 @@
+/* Tighter landing page */
+.how{padding-top:52px;padding-bottom:48px}.how-head{margin-bottom:26px}
+.cta-sec{padding:52px 48px}.cta{min-height:0;padding:52px 40px;max-width:1320px;display:grid;grid-template-columns:1.1fr 1fr auto;gap:44px;align-items:center;text-align:left}
+.cta h2{font-size:36px}.cta p{margin:0;font-size:15px}
+.cta.backdrop{background-image:linear-gradient(90deg,rgba(27,19,38,.7),rgba(27,19,38,.3)),var(--bg);background-position:center,center 24%}
+.perp-sec{padding:60px 48px}.perp-grid{gap:56px;align-items:center}.perp-head h2{font-size:42px}.perp-head p{margin:14px 0 22px;font-size:15px}
+.perp-list{padding:4px 26px}.perp-list div{padding:13px 0;grid-template-columns:120px 1fr}.perp-list dd{font-size:14px;line-height:1.5}
+.faq-sec{padding:56px 48px}.faq-sec .wrap-s{max-width:1320px}.center-head{margin-bottom:30px}.center-head h2{font-size:32px}.center-head p{margin-top:8px}
+.faq{display:block;columns:2;column-gap:22px}
+.faq-item{break-inside:avoid;margin-bottom:18px}.faq-item button{padding:13px 18px;font-size:13.5px}.faq-item i{border-radius:7px}.panel{padding:0 18px 16px;font-size:13.5px;line-height:1.6}
+.rules-sec{padding:56px 48px 60px}.rules-sec .wrap-m{max-width:1320px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;gap:0 26px;align-items:start}
+.rules-h{grid-column:1/-1;font-size:32px;margin-bottom:26px}.rules-h br{display:none}
+.stats{margin:0 0 26px;gap:16px}.stats,.guards{grid-column:1}.stat{padding:20px 18px}.stat b{font-size:clamp(24px,2vw,30px)}.stat span{font-size:10.5px;letter-spacing:.08em;line-height:1.45}
+.guards{gap:16px}.guard{padding:20px}.guard h3{margin-bottom:12px}.guard ul{gap:9px}.guard li{font-size:13.5px}
+.onchain{grid-column:2;grid-row:2/span 2;margin-top:0;padding:22px;height:100%}
+.onchain .chain-stats{grid-template-columns:repeat(4,1fr)}.onchain .prints li{grid-template-columns:84px 1fr;gap:4px 12px}.onchain .prints em{grid-column:2}.onchain .prints li>span:only-child{grid-column:1/-1}
+.burns-sec{padding:52px 48px}
+.foot{padding-top:40px}.foot .wrap-m{max-width:1320px}.foot-grid{padding-bottom:30px}.foot-brand p{margin-top:10px}.foot-bar{padding:16px 0}.watermark{font-size:min(11vw,130px)}
+@media(max-width:1100px){.cta{grid-template-columns:1fr;gap:18px;justify-items:start}.rules-sec .wrap-m{display:block}.onchain{margin-top:30px;height:auto}}
+@media(max-width:900px){
+.how,.cta-sec,.perp-sec,.faq-sec,.rules-sec,.burns-sec{padding:44px 20px}.cta{padding:34px 24px}.cta h2{font-size:27px}.cta h2 br{display:none}
+.perp-grid{gap:26px}.perp-head h2{font-size:32px}.perp-list{padding:2px 18px}.perp-list div{grid-template-columns:1fr;padding:11px 0;gap:3px}
+.faq{columns:1}.faq-item{margin-bottom:14px}
+/* the cards already explain every step: on phones they become a swipe row */
+.flow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:12px 20px 34px;scrollbar-width:none}.flow::-webkit-scrollbar{display:none}
+.node{flex:0 0 78%;scroll-snap-align:center}.tabs{grid-template-columns:repeat(3,1fr);margin-top:0;gap:10px}.tabs button{padding:9px 10px}.tabs b{font-size:11.5px;gap:5px}.tabs small{font-size:10.5px}
+.stats{grid-template-columns:repeat(3,1fr);gap:10px}.stat{padding:14px 10px}.stat b{font-size:17px;white-space:nowrap}.stat span{font-size:9.5px;letter-spacing:.03em}.guards{grid-template-columns:1fr}
+.foot{padding:34px 20px 0}.foot-grid{gap:24px}}
+/* one line per print on wide screens, so the contract card stays short after launch */
+@media(min-width:1101px){.onchain .prints li{grid-template-columns:70px 180px 1fr}.onchain .prints em{grid-column:3}}

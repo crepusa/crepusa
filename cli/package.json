@@ -1,0 +1,29 @@
+{
+  "name": "crepusa-cli",
+  "version": "1.0.0",
+  "description": "The GPU-hour index on Robinhood Chain, from your terminal: prints, open quotes and the perp. Read only.",
+  "type": "module",
+  "bin": {
+    "crepusa": "bin/crepusa.mjs"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "gpu",
+    "gpu-hour",
+    "compute",
+    "index",
+    "perp",
+    "robinhood-chain",
+    "usdg",
+    "h100",
+    "cli"
+  ],
+  "homepage": "https://crepusa.xyz",
+  "license": "MIT"
+}

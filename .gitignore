@@ -1,0 +1,30 @@
+node_modules
+engine/artifacts/
+engine/cache/
+engine/data/localhost.json
+site/deployment.json
+.DS_Store
+*.key
+.env*
+# design work, renders and ops stay local
+brand/
+refs/
+tools/
+deploy.sh
+konten-x/
+*.zip
+ops/
+studio/
+# private notes and server ops
+LABORA-idea.md
+deploy/
+scripts/rebrand.py
+studio-src/
+publish-cli.ps1
+github-delete-scope.ps1
+# local only: backups, generators, profile kit
+_backup*/
+versi-3d/
+profil-x/
+/src3d/
+/scripts/

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crepusa · Book</title>
+  <meta name="description" content="The Crepusa GPU-hour book on Robinhood Chain: post bonded quotes, fill them, watch the index, trade the perp." />
+  <meta property="og:title" content="Crepusa · Book" />
+  <meta property="og:description" content="Post bonded GPU-hour quotes, fill them, watch the index, trade the perp. Robinhood Chain." />
+  <meta property="og:image" content="https://crepusa.xyz/img/og.jpg?v=2" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://crepusa.xyz/img/og.jpg?v=2" />
+  <link rel="icon" href="/favicon.ico?v=6" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=6" />
+  <link rel="preload" href="fonts/Inter-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="crepusa.css" />
+  <link rel="stylesheet" href="app.css" />
+  <link rel="stylesheet" href="depth.css" />
+  <meta property="og:url" content="https://crepusa.xyz/app" />
+  <link rel="canonical" href="https://crepusa.xyz/app" />
+</head>
+<body class="app">
+  <header class="nav app-nav">
+    <div class="wrap nav-row">
+      <a href="/" class="brand" aria-label="Crepusa home">
+        <img class="mark coin" src="img/coin-128.png?v=6" width="40" height="40" alt="" />
+        <span>CREPUSA</span>
+      </a>
+      <nav class="nav-links app-tabs" role="tablist" aria-label="Sections">
+        <button role="tab" data-view="book" aria-selected="true">BOOK</button>
+        <button role="tab" data-view="mine">MY FILLS</button>
+        <button role="tab" data-view="index">INDEX</button>
+        <button role="tab" data-view="perp">PERP</button>
+      </nav>
+      <div class="nav-right">
+          
+        <span class="net" id="net">Reading Robinhood Chain…</span>
+        <button class="btn-ghost" id="connect">CONNECT WALLET</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="strip">
+    <div class="wrap strip-row">
+      <div><small>Market</small><b id="sMarket">—</b></div>
+      <div><small>Last print</small><b id="sIndex">—</b></div>
+      <div><small>Live preview</small><b id="sPreview">—</b></div>
+      <div><small>Depth in window</small><b id="sDepth">—</b></div>
+      <div><small>Fillable hours</small><b id="sOpen">—</b></div>
+      <div><small>Next print</small><b id="sNext">—</b></div>
+    </div>
+  </section>
+
+  <main class="wrap app-main">
+    <div class="notice" id="notice" hidden></div>
+
+    <!-- BOOK -->
+    <section class="view" data-view="book">
+      <div class="cols">
+        <div class="panel-card grow">
+          <div class="card-head"><h2>Open quotes</h2><span class="muted" id="bookMeta"></span></div>
+          <div class="table-wrap">
+            <table class="tbl" id="bookTable">
+              <thead><tr><th>#</th><th>Provider</th><th class="r">Price / hr</th><th class="r">Fillable hrs</th><th class="r">Bond</th><th>Status</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="empty" id="bookEmpty" hidden>No open quotes yet. Providers post the first ones from the panel on the right.</p>
+        </div>
+        <div class="side">
+          <form class="panel-card" id="fillForm" hidden>
+            <div class="card-head"><h2>Fill quote <span id="fillId"></span></h2><button type="button" class="x" id="fillClose" aria-label="Close">×</button></div>
+            <label>Hours<input type="number" min="1" step="1" id="fillHours" required /></label>
+            <label>Your SSH public key<textarea id="fillKey" rows="3" placeholder="ssh-ed25519 AAAA… you@laptop" required></textarea></label>
+            <p class="hint">The provider adds this key to the machine and posts the endpoint within 10 minutes, or you can slash them.</p>
+            <div class="sum"><span>You pay</span><b id="fillCost">—</b></div>
+            <button class="btn-solid wide" type="submit">FILL</button>
+          </form>
+          <form class="panel-card" id="postForm">
+            <div class="card-head"><h2>Post a quote</h2></div>
+            <label>Price per GPU-hour (USDG)<input type="number" min="0.01" step="0.01" id="postPrice" required /></label>
+            <label>Hours<input type="number" min="1" step="1" id="postHours" required /></label>
+            <div class="sum"><span>Bond locked (2×)</span><b id="postBond">—</b></div>
+            <p class="hint">Run the provider agent on the machine first: it delivers, beats every few minutes and finishes fills for you. A missed deadline sends this bond to the renter.</p>
+            <button class="btn-solid wide" type="submit">POST QUOTE</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- MINE -->
+    <section class="view" data-view="mine" hidden>
+      <div class="panel-card">
+        <div class="card-head"><h2>Fills you rented</h2></div>
+        <div class="table-wrap"><table class="tbl" id="rentTable"><thead><tr><th>Fill</th><th>Quote</th><th class="r">Hours</th><th class="r">Paid in</th><th>State</th><th>Endpoint</th><th>Ends</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="empty" id="rentEmpty">Connect a wallet to see fills you rented.</p>
+      </div>
+      <div class="panel-card">
+        <div class="card-head"><h2>Your quotes and fills as a provider</h2></div>
+        <div class="table-wrap"><table class="tbl" id="provQuotes"><thead><tr><th>Quote</th><th class="r">Price / hr</th><th class="r">Open / total</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="table-wrap"><table class="tbl" id="provFills"><thead><tr><th>Fill</th><th>Renter</th><th class="r">Hours</th><th class="r">Earned</th><th>State</th><th>Last beat</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="empty" id="provEmpty">Connect a wallet to see your quotes.</p>
+      </div>
+    </section>
+
+    <!-- INDEX -->
+    <section class="view" data-view="index" hidden>
+      <div class="panel-card">
+        <div class="card-head"><h2>Index prints</h2><button class="btn-ghost small" id="printBtn">PRINT NOW</button></div>
+        <svg class="chart" id="chart" viewBox="0 0 900 220" preserveAspectRatio="none" role="img" aria-label="Index history"></svg>
+        <div class="table-wrap"><table class="tbl" id="printTable"><thead><tr><th>#</th><th>Time (UTC)</th><th class="r">Index / hr</th><th class="r">Depth</th><th class="r">Fillable</th><th>Window</th><th>Transaction</th></tr></thead><tbody></tbody></table></div>
+        <p class="empty" id="printEmpty" hidden>No prints yet. Anyone can print once the contract is live; the keeper does it every 15 minutes.</p>
+      </div>
+    </section>
+
+    <!-- PERP -->
+    <section class="view" data-view="perp" hidden>
+      <div class="cols">
+        <div class="grow">
+          <div class="panel-card">
+            <div class="card-head"><h2>GPU-hour perp</h2><span class="pill" id="pState">—</span></div>
+            <div class="kv">
+              <div><small>Mark (1h TWAP)</small><b id="pMark">—</b></div>
+              <div><small>Funding / hour</small><b id="pFunding">—</b></div>
+              <div><small>Vault</small><b id="pVault">—</b></div>
+              <div><small>Long / short (hrs)</small><b id="pSkew">—</b></div>
+              <div><small>Cap per side</small><b id="pCap">—</b></div>
+            </div>
+            <p class="hint" id="pWhy"></p>
+          </div>
+          <div class="panel-card">
+            <div class="card-head"><h2>Your position</h2></div>
+            <div class="kv" id="posKv"><div><small>Position</small><b id="posSide">None</b></div><div><small>Size</small><b id="posSize">—</b></div><div><small>Entry</small><b id="posEntry">—</b></div><div><small>Equity</small><b id="posEq">—</b></div><div><small>PnL / funding</small><b id="posPnl">—</b></div></div>
+            <button class="btn-ghost" id="closeBtn" hidden>CLOSE POSITION</button>
+          </div>
+        </div>
+        <div class="side">
+          <form class="panel-card" id="openForm">
+            <div class="card-head"><h2>Open</h2></div>
+            <div class="seg" role="radiogroup" aria-label="Side"><button type="button" data-side="long" aria-pressed="true">LONG</button><button type="button" data-side="short" aria-pressed="false">SHORT</button></div>
+            <label>Size (GPU-hours)<input type="number" min="1" step="1" id="oSize" required /></label>
+            <label>Margin (USDG)<input type="number" min="1" step="1" id="oMargin" required /></label>
+            <div class="sum"><span>Price incl. skew</span><b id="oPrice">—</b></div>
+            <div class="sum"><span>Leverage / fee</span><b id="oLev">—</b></div>
+            <button class="btn-solid wide" type="submit">OPEN</button>
+          </form>
+          <form class="panel-card" id="lpForm">
+            <div class="card-head"><h2>LP vault</h2></div>
+            <div class="sum"><span>Your shares</span><b id="lpMine">—</b></div>
+            <label>Deposit (USDG)<input type="number" min="1" step="1" id="lpAmt" /></label>
+            <div class="row2"><button class="btn-solid" type="submit">DEPOSIT</button><button class="btn-ghost" type="button" id="lpOut">WITHDRAW ALL</button></div>
+            <p class="hint">The vault takes the other side of every trade and earns fees and funding. It can lose when traders win. A deposit stays in for at least 24 hours.</p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <footer class="app-foot" id="contracts"></footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="vendor/ethers.umd.min.js"></script>
+  <script src="chain.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

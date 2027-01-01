@@ -1,0 +1,85 @@
+![Crepusa](docs/banner.png)
+
+# Crepusa
+
+The price of a GPU hour, set by quotes you can actually take.
+
+Providers post binding GPU-hour quotes backed by a 2× bond. Anyone can fill them. Every 15 minutes, the cheapest 500 fillable hours become the index, and a perpetual trades against that index.
+
+Everything runs on Robinhood Chain in USDG.
+
+- Site: https://crepusa.xyz
+- App: https://crepusa.xyz/app
+- Spec: [ENGINE.md](ENGINE.md)
+
+## Contracts (Robinhood Chain, chain 4663)
+
+| Contract | Address |
+|---|---|
+| CrepusaBook | not deployed yet |
+| CrepusaPerp | not deployed yet |
+| USDG | [`0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168`](https://robinhoodchain.blockscout.com/address/0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) |
+
+A keeper prints the index every 15 minutes. The book fills as GPU providers post quotes; until 500 fillable hours are listed, prints are flagged thin and the perp stays frozen.
+
+## Repository
+
+| Path | What it is |
+|---|---|
+| `engine/contracts/CrepusaBook.sol` | quotes, bonds, fills, streaming escrow, heartbeats, slashing, disputes, index prints |
+| `engine/contracts/CrepusaPerp.sol` | perpetual on the index: 1-hour TWAP mark, skew pricing, funding, LP vault, caps, freeze |
+| `engine/test/` | Hardhat tests |
+| `agent/provider.mjs` | runs on a GPU machine: installs renter keys, delivers, beats, claims, finishes |
+| `agent/keeper.mjs` | prints the index and slashes missed deadlines |
+| `site/` | landing page and app (static, no build step) |
+| `cli/` | `npx crepusa-cli`: the index, the book and the perp from your terminal (read only) |
+
+## From your terminal
+
+```sh
+npx crepusa-cli           # the index
+npx crepusa-cli book      # open quotes, cheapest first
+npx crepusa-cli perp      # mark, funding, open interest
+```
+
+## Run the tests
+
+```sh
+cd engine
+npm install
+npm test
+```
+
+## Rent out a GPU
+
+1. Make a wallet for the provider and fund it with a little ETH (gas) and USDG (bond) on Robinhood Chain.
+2. On the GPU machine, check that `nvidia-smi` works and SSH is reachable. Then run:
+
+```sh
+cd agent && npm install
+CREPUSA_BOOK=<CrepusaBook address> \
+PROVIDER_KEY_FILE=~/.crepusa-provider/key \
+ENDPOINT="ssh ubuntu@<public ip> -p 22" \
+node provider.mjs
+```
+
+3. Post a quote at https://crepusa.xyz/app from the same wallet.
+
+Keep the agent running for as long as you have open fills: a missed heartbeat sends the bond to the renter.
+
+## Rent a GPU
+
+1. Open https://crepusa.xyz/app and pick a quote.
+2. Paste your SSH public key and pay.
+3. The endpoint appears under **My fills** within 10 minutes. If it does not, press **Slash**: you get your payment back plus twice its value.
+
+## Run a keeper
+
+```sh
+cd agent && npm install
+CREPUSA_BOOK=<CrepusaBook address> KEEPER_KEY_FILE=~/.crepusa-keeper/key node keeper.mjs
+```
+
+## License
+
+MIT

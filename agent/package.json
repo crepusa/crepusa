@@ -1,0 +1,8 @@
+{
+  "name": "crepusa-agent",
+  "private": true,
+  "type": "module",
+  "description": "Provider agent and keeper for the Crepusa GPU-hour book on Robinhood Chain",
+  "scripts": { "provider": "node provider.mjs", "keeper": "node keeper.mjs", "check-abi": "node check-abi.mjs" },
+  "dependencies": { "ethers": "^6.13.0" }
+}

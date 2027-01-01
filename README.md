@@ -10,6 +10,7 @@ Everything runs on Robinhood Chain in USDG.
 
 - Site: https://crepusa.xyz
 - App: https://crepusa.xyz/app
+- X: [@usecrepusa](https://x.com/usecrepusa)
 - Spec: [ENGINE.md](ENGINE.md)
 
 ## Contracts (Robinhood Chain, chain 4663)

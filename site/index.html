@@ -65,7 +65,7 @@
         <p class="lede">Providers post binding offers backed by a 2× bond. Anyone can fill them. Every 15 minutes, the cheapest 500 fillable hours become the index.</p>
         <span class="rule"></span>
         <a href="#how" class="btn-solid"><span>SEE HOW IT WORKS</span><span class="arr" aria-hidden="true">→</span></a>
-        <button type="button" class="ca-mobile" id="caMobile" hidden aria-label="Copy the contract address"></button>
+        <button type="button" class="ca-mobile" id="caMobile" disabled>$CREPUSA · CA coming soon</button>
         <a class="ca-mobile-buy" id="caMobileBuy" hidden target="_blank" rel="noopener">Buy $CREPUSA →</a>
       </div>
     </div>
@@ -229,7 +229,7 @@
         </div>
         <div class="faq-item">
           <button type="button" aria-expanded="false"><span>HOW DO I BUY $CREPUSA?</span><i>+</i></button>
-          <div class="panel" hidden>It launches on Pons, on Robinhood Chain, paired with ETH. You need a wallet that supports Robinhood Chain (chain id 4663) with some ETH on that network for the buy and for gas. At launch the contract address and a Buy link appear in the top bar of this site (under the headline on phones): copy the address from there, open the Buy link and check that the two match before you confirm.</div>
+          <div class="panel" hidden>It launches on Pons, on Robinhood Chain, paired with ETH. You need a wallet that supports Robinhood Chain (chain id 4663) with some ETH on that network for the buy and for gas; ETH on Ethereum or another chain has to be bridged first. To add the network by hand: chain id 4663, RPC https://rpc.mainnet.chain.robinhood.com, currency ETH. At launch the contract address and a Buy link appear in the top bar of this site (under the headline on phones): copy the address from there, open the Buy link and check that the two match before you confirm. Pons takes a trading fee and can add an anti-snipe tax right after a launch, so read how many tokens you will receive first.</div>
         </div>
         <div class="faq-item">
           <button type="button" aria-expanded="false"><span>WHICH CONTRACT ADDRESS IS REAL?</span><i>+</i></button>
@@ -299,7 +299,7 @@
         <div class="foot-col"><h3>MARKET</h3><a href="/app">Quote book</a><a href="/app#index">Index</a><a href="/app#perp">Perp</a></div>
         <div class="foot-col"><h3>PROVIDERS</h3><a href="/app#book">Post a quote</a><a href="#how" data-go="prove">Heartbeats</a><a href="#how" data-go="slash">Slashing</a></div>
         <div class="foot-col"><h3>RESOURCES</h3><a href="#faq">FAQ</a><a href="#rules">Rules</a></div>
-        <div class="foot-col"><h3>TOKEN</h3><span>$CREPUSA</span><span class="soon">CA at launch</span></div>
+        <div class="foot-col"><h3>TOKEN</h3><span>$CREPUSA</span><span class="soon" id="caFoot">CA coming soon</span></div>
       </div>
       <div class="foot-bar">
         <span>© 2026–2027 Crepusa. $CREPUSA is a community token: the contracts do not use it and it carries no claim on fees or funds. Not an investment, no promise of returns.</span>

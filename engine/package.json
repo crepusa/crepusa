@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "test": "hardhat test",
-    "e2e": "hardhat run scripts/e2e.cjs"
+    "node": "hardhat node --port 8549"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-chai-matchers": "^2.0.0",

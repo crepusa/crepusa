@@ -169,8 +169,8 @@
     film = name;
     filmTabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.film === name)));
     cap.textContent = CAPS[name];
-    vid.poster = `video/${name}.jpg?v=6`;
-    vid.src = `video/${name}.mp4?v=6`;
+    vid.poster = `video/${name}.jpg?v=7`;
+    vid.src = `video/${name}.mp4?v=7`;
     if (play && !reduce) vid.play().catch(() => {});
   }
   filmTabs.forEach((b) => b.addEventListener("click", () => load(b.dataset.film, true)));

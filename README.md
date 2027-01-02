@@ -54,17 +54,34 @@ npm test
 ## Rent out a GPU
 
 1. Make a wallet for the provider and fund it with a little ETH (gas) and USDG (bond) on Robinhood Chain.
-2. On the GPU machine, check that `nvidia-smi` works and SSH is reachable. Then run:
+2. On the GPU machine, check that `nvidia-smi` works and SSH is reachable from outside.
+3. Give renters a login of their own. They must never log in as the user that runs the agent, or they could read its key:
+
+```sh
+sudo useradd -m -s /bin/bash renter
+sudo install -d -o "$USER" -m 755 /var/lib/crepusa
+install -m 644 /dev/null /var/lib/crepusa/renter_keys      # the agent writes the renters' public keys here
+
+# sshd reads that file for the renter user only
+printf 'Match User renter\n  AuthorizedKeysFile none\n  AuthorizedKeysCommand /usr/bin/cat /var/lib/crepusa/renter_keys\n  AuthorizedKeysCommandUser nobody\n  PasswordAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/90-crepusa.conf
+sudo sshd -t && sudo systemctl reload ssh                 # "sshd" on Fedora and RHEL
+
+# lets the agent end a renter's session when the hours run out
+echo "$USER ALL=(root) NOPASSWD: /usr/bin/pkill -KILL -u renter" | sudo tee /etc/sudoers.d/crepusa
+```
+
+4. Put the provider wallet's private key in `~/.crepusa-provider/key` (`chmod 600`) and start the agent:
 
 ```sh
 cd agent && npm install
 CREPUSA_BOOK=<CrepusaBook address> \
-PROVIDER_KEY_FILE=~/.crepusa-provider/key \
-ENDPOINT="ssh ubuntu@<public ip> -p 22" \
+AUTHORIZED_KEYS=/var/lib/crepusa/renter_keys \
+RENTER_USER=renter \
+ENDPOINT="ssh renter@<public ip> -p 22" \
 node provider.mjs
 ```
 
-3. Post a quote at https://crepusa.xyz/app from the same wallet.
+5. Post a quote at https://crepusa.xyz/app from the same wallet.
 
 Keep the agent running for as long as you have open fills: a missed heartbeat sends the bond to the renter.
 

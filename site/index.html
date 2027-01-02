@@ -182,10 +182,10 @@
         <a href="/app#perp" class="btn-ghost">OPEN THE PERP</a>
       </div>
       <dl class="perp-list">
-        <div><dt>Mark</dt><dd>The average of the last four prints, one hour. A single print cannot move it.</dd></div>
-        <div><dt>Entry price</dt><dd>The mark, or the live book if that is worse for you, moved by the skew between long and short size, plus a 0.10% fee to the vault.</dd></div>
+        <div><dt>Mark</dt><dd>The average of the last four prints, one hour. It moves at most 2% per print.</dd></div>
+        <div><dt>Entry price</dt><dd>The mark, or what the book already shows if that is worse for you, moved by the skew between long and short size, plus a 0.10% fee to the vault.</dd></div>
         <div><dt>Funding</dt><dd>Accrues every second. The heavier side pays, up to 0.10% of notional an hour at full skew.</dd></div>
-        <div><dt>Caps</dt><dd>5× leverage, liquidation under 5% margin, open interest per side at most half the vault.</dd></div>
+        <div><dt>Caps</dt><dd>5× leverage, liquidation under 5% margin at the plain mark, open interest per side at most half the vault and never above a fixed size.</dd></div>
         <div><dt>Freeze</dt><dd>If any of the last four prints was thin or the newest is over 30 minutes old, no new positions open. Closing still works.</dd></div>
       </dl>
     </div>
@@ -205,7 +205,7 @@
         </div>
         <div class="faq-item">
           <button type="button" aria-expanded="false"><span>WHAT DO I GET WHEN I FILL?</span><i>+</i></button>
-          <div class="panel" hidden>You pay price × hours in USDG into escrow and give an SSH public key. The provider's agent adds your key to the machine and publishes the endpoint on-chain within 10 minutes. You connect with your own private key; nobody else can.</div>
+          <div class="panel" hidden>You pay price × hours in USDG into escrow and give an SSH public key. The provider's agent adds your key to the machine and publishes the endpoint on-chain within 10 minutes. Only your private key opens that login. The provider still owns the machine, so keep secrets off it.</div>
         </div>
         <div class="faq-item">
           <button type="button" aria-expanded="false"><span>WHAT HAPPENS IF THE MACHINE GOES DOWN?</span><i>+</i></button>
@@ -302,7 +302,7 @@
         <div class="foot-col"><h3>TOKEN</h3><span>$CREPUSA</span><span class="soon">CA at launch</span></div>
       </div>
       <div class="foot-bar">
-        <span>© 2026 Crepusa. $CREPUSA is a community token: the contracts do not use it and it carries no claim on fees or funds. Not an investment, no promise of returns.</span>
+        <span>© 2026–2027 Crepusa. $CREPUSA is a community token: the contracts do not use it and it carries no claim on fees or funds. Not an investment, no promise of returns.</span>
         <a href="#how">How it works</a>
       </div>
     </div>

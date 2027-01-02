@@ -13,6 +13,7 @@
   <meta name="twitter:image" content="https://crepusa.xyz/img/og.jpg?v=2" />
   <link rel="icon" href="/favicon.ico?v=6" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=6" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6" />
   <link rel="preload" href="fonts/Inter-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="fonts.css" />
   <link rel="stylesheet" href="crepusa.css" />
@@ -54,6 +55,7 @@
   </section>
 
   <main class="wrap app-main">
+    <div class="notice" id="owedBox" hidden>A payout to this wallet could not be sent: <b id="owedAmt"></b> is waiting in the contract. <button type="button" class="btn-solid small" id="owedBtn">COLLECT</button></div>
     <div class="notice" id="notice" hidden></div>
 
     <!-- BOOK -->
@@ -140,8 +142,8 @@
           <form class="panel-card" id="openForm">
             <div class="card-head"><h2>Open</h2></div>
             <div class="seg" role="radiogroup" aria-label="Side"><button type="button" data-side="long" aria-pressed="true">LONG</button><button type="button" data-side="short" aria-pressed="false">SHORT</button></div>
-            <label>Size (GPU-hours)<input type="number" min="1" step="1" id="oSize" required /></label>
-            <label>Margin (USDG)<input type="number" min="1" step="1" id="oMargin" required /></label>
+            <label>Size (GPU-hours)<input type="number" min="1" step="1" id="oSize" inputmode="decimal" required /></label>
+            <label>Margin (USDG)<input type="number" min="1" step="any" id="oMargin" required /></label>
             <div class="sum"><span>Price incl. skew</span><b id="oPrice">—</b></div>
             <div class="sum"><span>Leverage / fee</span><b id="oLev">—</b></div>
             <button class="btn-solid wide" type="submit">OPEN</button>
@@ -149,7 +151,7 @@
           <form class="panel-card" id="lpForm">
             <div class="card-head"><h2>LP vault</h2></div>
             <div class="sum"><span>Your shares</span><b id="lpMine">—</b></div>
-            <label>Deposit (USDG)<input type="number" min="1" step="1" id="lpAmt" /></label>
+            <label>Deposit (USDG)<input type="number" min="0.01" step="any" id="lpAmt" /></label>
             <div class="row2"><button class="btn-solid" type="submit">DEPOSIT</button><button class="btn-ghost" type="button" id="lpOut">WITHDRAW ALL</button></div>
             <p class="hint">The vault takes the other side of every trade and earns fees and funding. It can lose when traders win. A deposit stays in for at least 24 hours.</p>
           </form>

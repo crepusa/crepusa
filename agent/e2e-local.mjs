@@ -33,7 +33,7 @@ try {
   await until("agent removes the renter key", () => !fs.readFileSync(auth, "utf8").includes("ssh-ed25519"));
   for (let i = 0; i < 5; i++) await round();
   await until("perp is live", async () => (await perp.mark()).live);
-  await tx(perp.connect(lp).deposit(U(50000))); await tx(perp.connect(trader).open(true, U(1000), U(430), MAX));
+  await tx(perp.connect(lp).deposit(U(50000), 0)); await tx(perp.connect(trader).open(true, U(1000), U(430), MAX));
   await tx(book.connect(maker).post(U(1.5), 600)); await tx(book.connect(maker).cancel(0));
   for (let i = 0; i < 14 && (await perp.positions(trader.address)).size > 0n; i++) await round();
   await until("keeper liquidates the losing long", async () => (await perp.positions(trader.address)).size === 0n);

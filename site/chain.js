@@ -17,6 +17,8 @@
     "function post(uint256 price, uint256 hrs) returns (uint256)",
     "function cancel(uint256 id)",
     "function withdraw(uint256 id)",
+    "function collect()",
+    "function owed(address) view returns (uint256)",
     "function fill(uint256 quoteId, uint256 hrs, string sshKey) returns (uint256)",
     "function deliver(uint256 fillId, string endpoint)",
     "function beat(uint256 fillId)",
@@ -35,19 +37,23 @@
     "function mark() view returns (uint256 price, bool live)",
     "function fundingRate() view returns (int256)",
     "function vaultValue() view returns (uint256)",
+    "function lpCash() view returns (uint256)",
     "function totalShares() view returns (uint256)",
     "function shares(address) view returns (uint256)",
     "function longSize() view returns (uint256)",
     "function shortSize() view returns (uint256)",
     "function sideCap() view returns (uint256)",
+    "function maxSide() view returns (uint256)",
     "function positions(address) view returns (bool isLong, uint256 size, uint256 entry, uint256 margin, int256 fundingAt)",
     "function quote(bool isLong, uint256 size) view returns (uint256 price, uint256 fee)",
-    "function equityOf(address) view returns (int256 equity, int256 pnl, int256 funding, uint256 exitPrice)",
-    "function deposit(uint256 amount)",
-    "function withdraw(uint256 s)",
+    "function closeQuote(address) view returns (int256 equity, int256 pnl, int256 funding, uint256 exitPrice)",
+    "function depositQuote(uint256 amount) view returns (uint256)",
+    "function withdrawQuote(uint256 s) view returns (uint256)",
+    "function deposit(uint256 amount, uint256 minShares)",
+    "function withdraw(uint256 s, uint256 minOut)",
     "function open(bool isLong, uint256 size, uint256 margin, uint256 limitPrice)",
-    "function close(uint256 limitPrice)",
-    "error Bad()", "error Frozen()", "error Cap()", "error Healthy()", "error Locked()",
+    "function close(uint256 limitPrice, uint256 minOut)",
+    "error Bad()", "error Frozen()", "error Cap()", "error Healthy()", "error Locked()", "error Slippage()",
   ];
   const ERC20 = [
     "function balanceOf(address) view returns (uint256)",
@@ -65,7 +71,7 @@
       if (!dep.book) return null;
       if (Number(dep.chainId) === 4663) dep = { chainName: "Robinhood Chain", publicRpc: "https://rpc.mainnet.chain.robinhood.com", explorer: "https://robinhoodchain.blockscout.com", ...dep };
       HF.dep = dep;
-      HF.rpc = new E.JsonRpcProvider(location.origin + "/rpc", dep.chainId, { staticNetwork: true, batchMaxCount: 1 });
+      HF.rpc = new E.JsonRpcProvider(location.origin + "/rpc", dep.chainId, { staticNetwork: true, batchMaxCount: 20 });
       HF.book = new E.Contract(dep.book, BOOK, HF.rpc);
       HF.perp = new E.Contract(dep.perp, PERP, HF.rpc);
       HF.stable = new E.Contract(dep.stable, ERC20, HF.rpc);
@@ -73,7 +79,7 @@
     } catch { return null; }
   })();
 
-  HF.usd = (v, dp = 2) => (v == null ? "—" : "$" + Number(E.formatUnits(v, 6)).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+  HF.usd = (v, dp = 2) => (v == null ? "—" : (BigInt(v) < 0n ? "-$" : "$") + Math.abs(Number(E.formatUnits(v, 6))).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
   HF.hrs = (v) => Number(E.formatUnits(v, 6)).toLocaleString("en-US", { maximumFractionDigits: 2 });
   HF.short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
   // The public RPC answers getLogs for at most 10M blocks at a time (~11 days), so walk back

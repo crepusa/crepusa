@@ -10,6 +10,8 @@ interface ICrepusaBook {
     function prints(uint256 i) external view returns (uint64 printedAt, uint64 index, uint32 depth, uint32 open, bool thin);
     function counts() external view returns (uint256, uint256, uint256, uint256);
     function preview() external view returns (uint256 index, uint256 depth, uint256 open);
+    function upcoming() external view returns (uint256 index, uint256 depth, uint256 open);
+    function lastFullIndex() external view returns (uint64);
     function DEPTH() external view returns (uint256);
 }
 
@@ -25,9 +27,16 @@ interface ICrepusaBook {
 ///   price     mark moved by the skew (long size minus short size) over skewScale, plus a FEE_BPS fee.
 ///             The mark lags the book, so an opening long pays at least, and an opening short gets at most,
 ///             what the latest print and the live book already say. Nobody opens on a move everyone can see.
-///   funding   accrues every second: rate = skew / skewScale x MAX_FUNDING_BPS per hour of notional.
+///             Closing works the same way (from full prints and a full book only, at most EXIT_GAP_BPS from the
+///             mark), and so do vault deposits and withdrawals: nobody leaves on a move everyone can see either.
+///             Liquidations use the mark alone, so a single odd quote cannot liquidate anyone.
+///   funding   accrues every second: rate = skew / maxSide() x MAX_FUNDING_BPS per hour of notional.
 ///             The heavy side pays; the vault is the counterparty.
-///   caps      MAX_LEVERAGE, open interest per side at most half of the vault, and an absolute cap.
+///   caps      MAX_LEVERAGE, open interest per side at most half of the vault, an absolute cap in money, and
+///             maxSide() hours: MAX_SKEW_BPS of skewScale. The last one keeps the whole price effect of skew
+///             (in and out again) under MAX_SKEW_BPS, far inside the smallest margin. Without it a position
+///             could lose more than its margin to skew alone, and its twin on the other side would be paid
+///             that difference by the vault.
 /// Sizes use 6 decimals (1_000_000 = one GPU-hour). Prices are stable units per GPU-hour.
 contract CrepusaPerp {
     uint256 public constant TWAP_PRINTS = 4; // 4 x 15 min = 1 hour
@@ -36,6 +45,9 @@ contract CrepusaPerp {
     uint256 public constant MAX_MOVE_BPS = 200; // 2 % per print interval (about 8 % an hour): GPU rent does not move faster
     uint256 public constant MAX_STEPS = 4; // print intervals of movement allowed at once after a quiet spell
     uint256 public constant PRINT_EVERY = 15 minutes; // must match the book
+    uint256 public constant EXIT_GAP_BPS = 2000; // how far from the mark the visible book may push an exit price
+    uint256 public constant MAX_SKEW_BPS = 500; // size per side: at most 5 % of skewScale
+    uint256 public constant MIN_MARGIN = 1_000_000; // $1: no dust positions for the keepers to watch
     uint256 public constant LP_LOCK = 1 days; // after a deposit: no jumping in for one trader's loss
     uint256 public constant INITIAL_BPS = 1000; // equity right after opening: at least 10 % of notional
     uint256 public constant MAX_LEVERAGE = 5;
@@ -43,6 +55,7 @@ contract CrepusaPerp {
     uint256 public constant FEE_BPS = 10;
     uint256 public constant MAX_FUNDING_BPS = 10; // per hour at full skew
     uint256 public constant LIQ_REWARD_BPS = 2000; // share of what is left that goes to the liquidator
+    uint256 public constant DEAD_SHARES = 1e6; // $1 of the first deposit stays for good: a share cannot be made absurdly dear
     uint256 internal constant ONE = 1e6;
 
     IStable public immutable stable;
@@ -63,6 +76,8 @@ contract CrepusaPerp {
     uint256 public shortSize;
     uint256 public longCost; // sum size*entry/ONE
     uint256 public shortCost;
+    int256 public longFunding; // sum size*fundingAt
+    int256 public shortFunding;
 
     uint256 public lpCash; // stable owned by the vault (excludes trader margin)
     uint256 public totalShares;
@@ -78,6 +93,7 @@ contract CrepusaPerp {
 
     event Deposited(address indexed lp, uint256 amount, uint256 shares);
     event Withdrawn(address indexed lp, uint256 amount, uint256 shares);
+    event Donated(address indexed from, uint256 amount);
     event Opened(address indexed trader, bool isLong, uint256 size, uint256 price, uint256 margin, uint256 fee);
     event Closed(address indexed trader, uint256 price, int256 pnl, int256 funding, uint256 payout);
     event Liquidated(address indexed trader, address indexed by, uint256 price, uint256 reward);
@@ -87,6 +103,7 @@ contract CrepusaPerp {
     error Cap();
     error Healthy();
     error Locked();
+    error Slippage();
 
     modifier nonReentrant() {
         if (locked) revert Bad();
@@ -98,6 +115,7 @@ contract CrepusaPerp {
     constructor(IStable stable_, ICrepusaBook book_, uint256 skewScale_, uint256 sideCap_) {
         stable = stable_;
         book = book_;
+        if (skewScale_ * MAX_SKEW_BPS / 10_000 == 0) revert Bad();
         skewScale = skewScale_;
         sideCap = sideCap_;
         fundingAt = uint64(block.timestamp);
@@ -156,11 +174,16 @@ contract CrepusaPerp {
         if (price == 0) revert Frozen();
     }
 
+    /// The most size (6 decimals) one side may hold.
+    function maxSide() public view returns (uint256) {
+        return skewScale * MAX_SKEW_BPS / 10_000;
+    }
+
     // ------------------------------------------------------------------ funding
 
     function fundingRate() public view returns (int256 bpsPerHour1e6) {
         int256 skew = int256(longSize) - int256(shortSize);
-        int256 s = (skew * 1e6) / int256(skewScale);
+        int256 s = (skew * 1e6) / int256(maxSide());
         if (s > 1e6) s = 1e6;
         if (s < -1e6) s = -1e6;
         return s * int256(MAX_FUNDING_BPS); // bps x 1e6
@@ -181,18 +204,72 @@ contract CrepusaPerp {
     /// counted before they are realized (a loss may exceed the loser's margin and never be collected).
     function vaultValue() public view returns (uint256) {
         (uint256 m, ) = mark();
-        int256 longPnl = int256(longSize * m / ONE) - int256(longCost);
-        int256 shortPnl = int256(shortCost) - int256(shortSize * m / ONE);
+        return _vaultValue(m, m);
+    }
+
+    /// Vault equity with the longs valued at one price and the shorts at another.
+    function _vaultValue(uint256 longAt, uint256 shortAt) internal view returns (uint256) {
+        int256 longPnl = int256(longSize * longAt / ONE) - int256(longCost);
+        int256 shortPnl = int256(shortCost) - int256(shortSize * shortAt / ONE);
         uint256 owedOut = (longPnl > 0 ? uint256(longPnl) : 0) + (shortPnl > 0 ? uint256(shortPnl) : 0);
         return owedOut >= lpCash ? 0 : lpCash - owedOut;
     }
 
-    function deposit(uint256 amount) external nonReentrant {
-        if (amount == 0) revert Bad();
-        uint256 v = vaultValue();
-        if (totalShares > 0 && v == 0) revert Bad(); // the vault is wiped out: new money would only pay old claims
-        uint256 s = totalShares == 0 ? amount : (amount * totalShares) / v;
+    /// What closing every position would pay back on top: the average skew premium (at `price`) still in the book.
+    function _skewRefund(uint256 price) internal view returns (uint256) {
+        uint256 net = longSize > shortSize ? longSize - shortSize : shortSize - longSize;
+        return price * net / ONE * net / (2 * skewScale);
+    }
+
+    /// Funding each side as a whole has run up so far (positive: the side owes the vault).
+    function _fundingDue(uint256 m) internal view returns (int256 longs, int256 shorts) {
+        int256 f = _pendingFundingIndex(m);
+        longs = (f * int256(longSize) - longFunding) / int256(ONE) / 1e6;
+        shorts = (shortFunding - f * int256(shortSize)) / int256(ONE) / 1e6;
+    }
+
+    /// What the vault is worth to a newcomer: everything open counts, losses and funding included, so what has
+    /// already been earned stays with the LPs who carried the risk. The skew refund is not taken off, because a
+    /// liquidated position never collects it: with one side full this makes shares a little dearer.
+    function _depositValue(uint256 m, uint256 lo, uint256 hi) internal view returns (uint256) {
+        (int256 fl, int256 fs) = _fundingDue(m);
+        int256 v = int256(lpCash) + fl + fs;
+        v -= int256(longSize * lo / ONE) - int256(longCost);
+        v -= int256(shortCost) - int256(shortSize * hi / ONE);
+        return v > 0 ? uint256(v) : 0;
+    }
+
+    /// What may leave: cash minus everything traders are owed, with nothing counted that is not collected yet.
+    function _withdrawValue(uint256 m, uint256 lo, uint256 hi) internal view returns (uint256) {
+        (int256 fl, int256 fs) = _fundingDue(m);
+        uint256 owedOut = _skewRefund(hi) + (fl < 0 ? uint256(-fl) : 0) + (fs < 0 ? uint256(-fs) : 0);
+        uint256 v = _vaultValue(hi, lo);
+        return owedOut >= v ? 0 : v - owedOut;
+    }
+
+    /// The shares a deposit of `amount` gets now. 0: refused (the vault is wiped out, new money would only pay old
+    /// claims; or a first deposit of $1 or less).
+    function depositQuote(uint256 amount) public view returns (uint256) {
+        if (totalShares == 0) return amount > DEAD_SHARES ? amount - DEAD_SHARES : 0;
+        (uint256 m, ) = mark();
+        (uint256 lo, uint256 hi) = _visible(m);
+        uint256 v = _depositValue(m, lo, hi);
+        return v == 0 ? 0 : (amount * totalShares) / v;
+    }
+
+    /// What `s` shares pay out now.
+    function withdrawQuote(uint256 s) public view returns (uint256) {
+        if (totalShares == 0) return 0;
+        (uint256 m, ) = mark();
+        (uint256 lo, uint256 hi) = _visible(m);
+        return (s * _withdrawValue(m, lo, hi)) / totalShares;
+    }
+
+    function deposit(uint256 amount, uint256 minShares) external nonReentrant {
+        uint256 s = depositQuote(amount);
         if (s == 0) revert Bad();
+        if (s < minShares) revert Slippage();
+        if (totalShares == 0) totalShares = DEAD_SHARES; // nobody's
         lockedUntil[msg.sender] = uint64(block.timestamp + LP_LOCK);
         _pull(msg.sender, amount);
         lpCash += amount;
@@ -201,19 +278,29 @@ contract CrepusaPerp {
         emit Deposited(msg.sender, amount, s);
     }
 
+    /// Money for the vault without shares. Also the way back if it was ever wiped out to zero.
+    function donate(uint256 amount) external nonReentrant {
+        _pull(msg.sender, amount);
+        lpCash += amount;
+        emit Donated(msg.sender, amount);
+    }
+
     /// Withdraws a share of the vault, as long as the net exposure (long minus short) stays within half of
-    /// what is left. Hedged positions offset each other, so they cannot lock LPs in.
-    function withdraw(uint256 s) external nonReentrant {
+    /// what is left, and the larger side within four times it: hedged positions offset each other, but the winners
+    /// among them are paid first and need cash in the vault.
+    function withdraw(uint256 s, uint256 minOut) external nonReentrant {
         if (s == 0 || s > shares[msg.sender]) revert Bad();
         if (block.timestamp < lockedUntil[msg.sender]) revert Locked();
-        uint256 amount = (s * vaultValue()) / totalShares;
+        (uint256 m, ) = mark();
+        (uint256 lo, uint256 hi) = _visible(m);
+        uint256 amount = withdrawQuote(s);
+        if (amount < minOut) revert Slippage();
         shares[msg.sender] -= s;
         totalShares -= s;
         lpCash -= amount;
-        (uint256 m, ) = mark();
-        uint256 limit = vaultValue() / 2;
+        uint256 left = _withdrawValue(m, lo, hi);
         uint256 net = longSize > shortSize ? longSize - shortSize : shortSize - longSize;
-        if (net * m / ONE > limit) revert Cap();
+        if (net * hi / ONE > left / 2 || (longSize > shortSize ? longSize : shortSize) * hi / ONE > left * 4) revert Cap();
         _push(msg.sender, amount);
         emit Withdrawn(msg.sender, amount, s);
     }
@@ -228,7 +315,7 @@ contract CrepusaPerp {
         fee = (size * price / ONE) * FEE_BPS / 10_000;
     }
 
-    /// The worst of mark, latest print and live book for the side being opened, and whether the live book is deep enough.
+    /// The worst of mark, latest print, live book and upcoming book for the side being opened, and whether the live book is deep enough.
     function _entryRef(bool isLong, uint256 m) internal view returns (uint256 ref, bool deep) {
         ref = m;
         (, , uint256 n, ) = book.counts();
@@ -239,6 +326,26 @@ contract CrepusaPerp {
         (uint256 next, uint256 depth, ) = book.preview();
         if (next > 0 && (isLong ? next > ref : next < ref)) ref = next;
         deep = depth >= book.DEPTH();
+        (next, , ) = book.upcoming(); // a new or leaving quote everyone can read already
+        if (next > 0 && (isLong ? next > ref : next < ref)) ref = next;
+    }
+
+    /// The lowest and highest of the mark, the last full print, the live book and the upcoming book. Only full ones
+    /// count, and none may be further than EXIT_GAP_BPS from the mark. The last full print has no age limit, so
+    /// making the book thin does not bring an older price back.
+    function _visible(uint256 m) internal view returns (uint256 lo, uint256 hi) {
+        lo = hi = m;
+        uint256 full = book.DEPTH();
+        uint256 next = book.lastFullIndex();
+        if (next > 0) { if (next < lo) lo = next; if (next > hi) hi = next; }
+        uint256 depth;
+        (next, depth, ) = book.preview();
+        if (depth >= full) { if (next < lo) lo = next; if (next > hi) hi = next; }
+        (next, depth, ) = book.upcoming();
+        if (depth >= full) { if (next < lo) lo = next; if (next > hi) hi = next; }
+        uint256 gap = m * EXIT_GAP_BPS / 10_000;
+        if (lo < m - gap) lo = m - gap;
+        if (hi > m + gap) hi = m + gap;
     }
 
     /// `m` moved by the average skew over the trade.
@@ -252,7 +359,7 @@ contract CrepusaPerp {
     }
 
     function open(bool isLong, uint256 size, uint256 margin, uint256 limitPrice) external nonReentrant {
-        if (positions[msg.sender].size != 0 || size == 0 || margin == 0) revert Bad();
+        if (positions[msg.sender].size != 0 || size == 0 || margin < MIN_MARGIN) revert Bad();
         (uint256 m, bool live) = _mark();
         if (!live) revert Frozen();
         _accrue(m);
@@ -266,23 +373,36 @@ contract CrepusaPerp {
         uint256 limit = vaultValue() / 2;
         if (limit > sideCap) limit = sideCap;
         uint256 sideAfter = (isLong ? longSize : shortSize) + size;
-        if (sideAfter * m / ONE > limit) revert Cap();
+        if (sideAfter > maxSide() || sideAfter * m / ONE > limit) revert Cap();
         _pull(msg.sender, margin + fee);
         lpCash += fee;
         positions[msg.sender] = Position(isLong, size, price, margin, fundingIndex);
-        if (isLong) { longSize += size; longCost += notional; } else { shortSize += size; shortCost += notional; }
+        int256 at = int256(size) * fundingIndex;
+        if (isLong) { longSize += size; longCost += notional; longFunding += at; } else { shortSize += size; shortCost += notional; shortFunding += at; }
         // entered above (below) the mark: there must still be real margin left at the mark
         (int256 equity, , , ) = equityOf(msg.sender);
         if (equity < int256(notional * INITIAL_BPS / 10_000)) revert Cap();
         emit Opened(msg.sender, isLong, size, price, margin, fee);
     }
 
-    /// Profit or loss and funding of a position at the current mark (before the close fee).
+    /// Profit or loss and funding of a position at the plain current mark. Liquidations use this: skew is left
+    /// out, so nobody can push a healthy trader under maintenance by opening the other side.
     function equityOf(address t) public view returns (int256 equity, int256 pnl, int256 funding, uint256 exitPrice) {
-        Position memory p = positions[t];
-        if (p.size == 0) return (0, 0, 0, 0);
         (uint256 m, ) = mark();
-        exitPrice = _price(m, !p.isLong, p.size);
+        return _equity(positions[t], m, m);
+    }
+
+    /// The same at the price close() would give now: the mark, or what the book already shows if that is worse, moved by the skew.
+    function closeQuote(address t) public view returns (int256 equity, int256 pnl, int256 funding, uint256 exitPrice) {
+        (uint256 m, ) = mark();
+        (uint256 lo, uint256 hi) = _visible(m);
+        Position memory p = positions[t];
+        return _equity(p, m, _price(p.isLong ? lo : hi, !p.isLong, p.size));
+    }
+
+    function _equity(Position memory p, uint256 m, uint256 exitAt) internal view returns (int256 equity, int256 pnl, int256 funding, uint256 exitPrice) {
+        if (p.size == 0) return (0, 0, 0, 0);
+        exitPrice = exitAt;
         int256 diff = int256(exitPrice) - int256(p.entry);
         pnl = (p.isLong ? diff : -diff) * int256(p.size) / int256(ONE);
         int256 fIdx = _pendingFundingIndex(m);
@@ -291,18 +411,20 @@ contract CrepusaPerp {
         equity = int256(p.margin) + pnl - funding;
     }
 
-    function close(uint256 limitPrice) external nonReentrant {
+    /// `minOut` guards the payout: a profit is capped by the cash in the vault until the losing side has paid in.
+    function close(uint256 limitPrice, uint256 minOut) external nonReentrant {
         Position memory p = positions[msg.sender];
         if (p.size == 0) revert Bad();
         (uint256 m, ) = _mark();
         _accrue(m);
-        (int256 equity, int256 pnl, int256 funding, uint256 price) = equityOf(msg.sender);
+        (int256 equity, int256 pnl, int256 funding, uint256 price) = closeQuote(msg.sender);
         if (p.isLong ? price < limitPrice : price > limitPrice) revert Bad();
         uint256 fee = (p.size * price / ONE) * FEE_BPS / 10_000;
         _remove(msg.sender, p);
         int256 payout = equity - int256(fee);
         uint256 out = payout > 0 ? uint256(payout) : 0;
         if (out > lpCash + p.margin) out = lpCash + p.margin; // profit is capped by what the vault holds
+        if (out < minOut) revert Slippage();
         // vault takes the margin and pays out what the trader is owed
         lpCash = lpCash + p.margin - out;
         if (out > 0) _push(msg.sender, out);
@@ -340,7 +462,8 @@ contract CrepusaPerp {
 
     function _remove(address t, Position memory p) internal {
         uint256 cost = p.size * p.entry / ONE;
-        if (p.isLong) { longSize -= p.size; longCost -= cost; } else { shortSize -= p.size; shortCost -= cost; }
+        int256 at = int256(p.size) * p.fundingAt;
+        if (p.isLong) { longSize -= p.size; longCost -= cost; longFunding -= at; } else { shortSize -= p.size; shortCost -= cost; shortFunding -= at; }
         delete positions[t];
     }
 

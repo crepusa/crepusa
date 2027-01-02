@@ -11,12 +11,12 @@ async function market() {
   const [arb, prov, prov2, renter, trader, lp, keeper] = await ethers.getSigners();
   const usdc = await (await ethers.getContractFactory("TestUSDC")).deploy();
   const book = await (await ethers.getContractFactory(bookName)).deploy(usdc, "H100", arb.address);
-  const perp = await (await ethers.getContractFactory(perpName)).deploy(usdc, book, H(10_000), U(1_000_000));
+  const perp = await (await ethers.getContractFactory(perpName)).deploy(usdc, book, H(100_000), U(1_000_000));
   for (const s of [prov, prov2, renter, trader, lp, keeper]) { await usdc.mint(s.address, U(1_000_000)); await usdc.connect(s).approve(book, MAX); await usdc.connect(s).approve(perp, MAX); }
   await book.connect(prov).post(U(2), 600);
   await warp(15 * MIN);
   for (let i = 0; i < 4; i++) { await book.print(); await warp(15 * MIN); }
-  await book.print(); await perp.poke(); await perp.connect(lp).deposit(U(100_000));
+  await book.print(); await perp.poke(); await perp.connect(lp).deposit(U(100_000), 0);
   return { usdc, book, perp, arb, prov, prov2, renter, trader, lp, keeper };
 }
 
@@ -56,7 +56,7 @@ describe("Hardening (2026-12-30)", () => {
     await perp.connect(trader).open(true, H(1_000), U(1_000), MAX);
     for (let i = 0; i < 9; i++) { await book.print(); await perp.poke(); await warp(15 * MIN); }
     await book.print();
-    await perp.connect(trader).close(0);
+    await perp.connect(trader).close(0, 0);
     expect((await usdc.balanceOf(trader)) - t0).to.be.lte(0n);
   });
 
@@ -68,12 +68,12 @@ describe("Hardening (2026-12-30)", () => {
 
   it("a deposit cannot jump in for one realised loss and leave: LP money stays at least a day", async () => {
     const { perp, keeper, lp } = await market();
-    await perp.connect(keeper).deposit(U(50_000));
+    await perp.connect(keeper).deposit(U(50_000), 0);
     const s = await perp.shares(keeper);
-    await expect(perp.connect(keeper).withdraw(s)).to.be.reverted;
+    await expect(perp.connect(keeper).withdraw(s, 0)).to.be.reverted;
     await warp(24 * HOUR);
-    await perp.connect(keeper).withdraw(s);
-    await expect(perp.connect(lp).withdraw(0)).to.be.reverted;
+    await perp.connect(keeper).withdraw(s, 0);
+    await expect(perp.connect(lp).withdraw(0, 0)).to.be.reverted;
   });
 
   it("a renter gets one dispute per rental: a lost one cannot be reopened to block the provider's pay", async () => {

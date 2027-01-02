@@ -18,7 +18,8 @@ interface IERC20 {
 ///   finish after the hours run out, the provider takes the full payment and the fill's bond back.
 ///   slash  a missed delivery or beat: the renter gets the unearned payment back plus the fill's whole bond,
 ///          the provider's other quotes are pulled and the provider is blacklisted for BLACKLIST.
-///   cancel takes CANCEL_DELAY to become effective, so a quote cannot vanish right before a print.
+///   cancel takes CANCEL_DELAY to become effective, so a quote cannot vanish right before a print. (A provider can
+///          still empty its own quote by filling it from another wallet, but is then slashed and blacklisted.)
 ///          Once it has, anyone may sweep() the quote out of the book (the bond goes back to the provider).
 ///   dispute the renter may ask the arbiter to rule; a dispute still open RULING_WINDOW after the end
 ///          lapses in the provider's favour.
@@ -83,6 +84,7 @@ contract CrepusaBook {
     Quote[] public quotes;
     Fill[] public fills;
     Print[] public prints;
+    uint64 public lastFullIndex; // index of the newest print that was not thin
     uint256[] internal active; // quote ids still in the book
     mapping(uint256 => uint256) internal activePos; // id => index+1
     mapping(address => uint64) public blacklistedUntil;
@@ -134,7 +136,7 @@ contract CrepusaBook {
         if (price < MIN_PRICE || price > type(uint64).max || hrs == 0 || hrs > MAX_HOURS) revert Bad();
         if (price * hrs < MIN_VALUE) revert Bad();
         if (blacklistedUntil[msg.sender] > block.timestamp) revert NotAllowed();
-        if (active.length >= MAX_ACTIVE) _makeRoom(price);
+        if (active.length >= MAX_ACTIVE) _makeRoom(price * hrs);
         uint256 bond = BOND_X * price * hrs;
         _pull(msg.sender, bond);
         id = quotes.length;
@@ -312,19 +314,30 @@ contract CrepusaBook {
         if (n > 0 && block.timestamp < prints[n - 1].printedAt + PRINT_EVERY) revert TooEarly();
         (uint256 idx, uint256 depth, uint256 open) = preview();
         prints.push(Print(uint64(block.timestamp), uint64(idx), uint32(depth), uint32(open), depth < DEPTH));
+        if (depth >= DEPTH) lastFullIndex = uint64(idx);
         printId = n;
         emit Printed(n, idx, depth, open, depth < DEPTH);
     }
 
     /// The index print() would record right now.
     function preview() public view returns (uint256 index, uint256 depth, uint256 open) {
+        return _index(false);
+    }
+
+    /// The index the book is already heading for: quotes too young to be printed count, quotes being cancelled do not.
+    function upcoming() external view returns (uint256 index, uint256 depth, uint256 open) {
+        return _index(true);
+    }
+
+    function _index(bool soon) internal view returns (uint256 index, uint256 depth, uint256 open) {
         uint256 m = active.length;
         uint256[] memory p = new uint256[](m);
         uint256[] memory h = new uint256[](m);
         uint256 k;
         for (uint256 i; i < m; i++) {
             Quote storage q = quotes[active[i]];
-            if (!_fillable(q) || block.timestamp < uint256(postedAt[active[i]]) + MIN_AGE) continue;
+            if (!_fillable(q)) continue;
+            if (soon ? q.cancelAt != 0 : block.timestamp < uint256(postedAt[active[i]]) + MIN_AGE) continue;
             p[k] = q.price;
             h[k] = q.hoursOpen;
             open += q.hoursOpen;
@@ -442,19 +455,21 @@ contract CrepusaBook {
         emit Owed(to, v);
     }
 
-    /// The book is full: drop quotes whose cancel has run out; if none, the most expensive live quote
-    /// makes way for a cheaper one. Otherwise the new quote is refused.
-    function _makeRoom(uint256 price) internal {
-        uint256 worst;
-        uint256 worstPrice;
+    /// The book is full: drop quotes whose cancel has run out; if none, the live quote worth
+    /// the least (price x open hours) makes way for a bigger one. Otherwise the new quote is refused. Size decides, not
+    /// price, so a swarm of tiny quotes cannot push the real ones out.
+    function _makeRoom(uint256 value) internal {
+        uint256 smallest;
+        uint256 least = type(uint256).max;
         for (uint256 i = active.length; i > 0; i--) {
             uint256 id = active[i - 1];
             Quote storage q = quotes[id];
             if (!_fillable(q)) { _close(id); continue; } // cancelled and run out, or provider blacklisted
-            if (q.price > worstPrice) { worstPrice = q.price; worst = id; }
+            uint256 v = uint256(q.price) * q.hoursOpen;
+            if (v < least) { least = v; smallest = id; }
         }
         if (active.length < MAX_ACTIVE) return;
-        if (price >= worstPrice) revert BookFull();
-        _close(worst);
+        if (value <= least) revert BookFull();
+        _close(smallest);
     }
 }

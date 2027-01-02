@@ -14,18 +14,18 @@
 //   CREPUSA_FROM_BLOCK block the book was deployed at (read from the deployment file when given)
 //   PROVIDER_KEY_FILE   file holding this provider's private key (default ~/.crepusa-provider/key)
 //   ENDPOINT            what renters connect to, e.g. "ssh ubuntu@203.0.113.7 -p 22"
-//   AUTHORIZED_KEYS     authorized_keys file of the account RENTERS log in as. Use a separate
-//                       user (e.g. /home/renter/.ssh/authorized_keys): a renter must never get a
-//                       shell as the user that runs this agent, or they can read KEY_FILE.
+//   AUTHORIZED_KEYS     file this agent writes the renters' public keys to. sshd must read it for a separate
+//                       renter user (README, "Rent out a GPU"; for example /var/lib/crepusa/renter_keys):
+//                       a renter must never get a shell as the user that runs this agent, or they can read KEY_FILE.
 //                       The agent's own ~/.ssh/authorized_keys is refused unless ALLOW_SAME_USER=1.
-//   RENTER_USER         optional: Unix user renters log in as; their processes are killed when a fill ends
+//   RENTER_USER         optional: Unix user renters log in as; their processes are killed when a fill ends (needs the sudo rule in the README)
 //   HEALTH_CMD          default "nvidia-smi --query-gpu=name --format=csv,noheader"
 //   BEAT_EVERY          seconds between beats (default 180, must stay under 300)
 //   STATE_FILE          default ~/.crepusa-provider/state.json
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { ethers } from "ethers";
 import { BOOK } from "./abi.mjs";
 
@@ -52,7 +52,7 @@ if (!BOOK_ADDR || !ENDPOINT) {
 }
 if (path.resolve(AUTH) === path.resolve(home, ".ssh/authorized_keys") && env.ALLOW_SAME_USER !== "1") {
   console.error("AUTHORIZED_KEYS points at this user's own authorized_keys: renters would get a shell as the agent user and could read the provider key.\n"
-    + "Create a separate renter account and set AUTHORIZED_KEYS=/home/<renter>/.ssh/authorized_keys (writable by this user), or set ALLOW_SAME_USER=1 if you accept the risk.");
+    + "Create a separate renter account as the README shows and set AUTHORIZED_KEYS=/var/lib/crepusa/renter_keys, or set ALLOW_SAME_USER=1 if you accept the risk.");
   process.exit(1);
 }
 try { if ((fs.statSync(KEY_FILE).mode & 0o077) !== 0) fs.chmodSync(KEY_FILE, 0o600); } catch { /* not POSIX */ }
@@ -96,7 +96,10 @@ function removeKey(id) {
   fs.writeFileSync(AUTH, kept.join("\n"), { mode: 0o600 });
   // other renters may share the account: only clear it when nobody else is still being served
   const others = Object.entries(state.fills).some(([k, s]) => Number(k) !== id && s.status === "running" && !s.keyGone);
-  if (RENTER_USER && !others) try { execSync(`pkill -KILL -u ${JSON.stringify(RENTER_USER)}`, { stdio: "ignore", timeout: 10_000 }); } catch { /* none running */ }
+  if (!RENTER_USER || others) return;
+  const run = (cmd, args) => spawnSync(cmd, args, { stdio: "ignore", timeout: 10_000 }).status;
+  if (process.getuid?.() === 0) run("pkill", ["-KILL", "-u", RENTER_USER]); else run("sudo", ["-n", "/usr/bin/pkill", "-KILL", "-u", RENTER_USER]);
+  if (run("pgrep", ["-u", RENTER_USER]) === 0) log("WARNING: fill", id, "is over but", RENTER_USER, "still has processes running; check the sudo rule in the README");
 }
 
 async function send(label, fn) {

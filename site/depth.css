@@ -26,3 +26,4 @@ button.btn-solid:disabled{transform:none}
 .pillars img.mark.big.coin{width:176px;height:176px;margin:4px 0 4px -14px;filter:drop-shadow(0 3px 2px rgba(16,8,24,.5)) drop-shadow(0 22px 26px rgba(16,8,24,.6))}
 @media(max-width:900px){.hero::before{background:linear-gradient(180deg,rgba(37,27,51,.62),rgba(37,27,51,.5) 50%,rgba(37,27,51,.92))}.flow{row-gap:24px}.perp-list{padding:4px 20px}}
 @media(prefers-reduced-motion:reduce){.node.on,.node:hover{transform:none}}
+.app-tabs button{white-space:nowrap}@media(max-width:480px){.app-tabs button{letter-spacing:.06em;padding-left:8px;padding-right:8px}}

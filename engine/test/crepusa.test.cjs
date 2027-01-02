@@ -12,7 +12,7 @@ async function setup() {
   const [arb, prov, prov2, renter, trader, lp, keeper] = await ethers.getSigners();
   const usdc = await (await ethers.getContractFactory("TestUSDC")).deploy();
   const book = await (await ethers.getContractFactory("CrepusaBook")).deploy(usdc, "H100 80GB SXM, 1 GPU-hour", arb.address);
-  const perp = await (await ethers.getContractFactory("CrepusaPerp")).deploy(usdc, book, H(10_000), U(1_000_000));
+  const perp = await (await ethers.getContractFactory("CrepusaPerp")).deploy(usdc, book, H(100_000), U(1_000_000));
   for (const s of [prov, prov2, renter, trader, lp, keeper]) {
     await usdc.mint(s.address, U(1_000_000));
     await usdc.connect(s).approve(book, ethers.MaxUint256);
@@ -163,13 +163,13 @@ describe("CrepusaPerp", () => {
     await book.connect(prov).post(U(price), 600);
     for (let i = 0; i < 4; i++) { await book.print(); await warp(15 * MIN); }
     await book.print();
-    await perp.connect(lp).deposit(U(100_000));
+    await perp.connect(lp).deposit(U(100_000), 0);
     return ctx;
   }
 
   it("is frozen until four good prints exist", async () => {
     const { book, perp, prov, trader, lp } = await setup();
-    await perp.connect(lp).deposit(U(1000));
+    await perp.connect(lp).deposit(U(1000), 0);
     await expect(perp.connect(trader).open(true, H(10), U(10), U(100))).to.be.revertedWithCustomError(perp, "Frozen");
     await book.connect(prov).post(U(2), 600);
     await warp(15 * MIN);
@@ -193,7 +193,7 @@ describe("CrepusaPerp", () => {
     // the mark follows at most 2% per print interval: about 3 hours to catch up with a 25% move
     for (let i = 0; i < 14; i++) { await warp(15 * MIN); await book.print(); await perp.poke(); }
     expect((await perp.mark()).price).to.equal(U(2.5));
-    await perp.connect(trader).close(0);
+    await perp.connect(trader).close(0, 0);
     const gain = (await usdc.balanceOf(trader)) - t0;
     expect(gain).to.be.greaterThan(U(500) + U(400)); // margin back plus most of the $500 move
   });
@@ -232,7 +232,7 @@ describe("CrepusaPerp", () => {
     await book.print(); // empty book -> thin
     expect((await perp.mark()).live).to.equal(false);
     await expect(perp.connect(keeper).open(true, H(10), U(10), U(3))).to.be.revertedWithCustomError(perp, "Frozen");
-    await perp.connect(trader).close(0);
+    await perp.connect(trader).close(0, 0);
   });
 
   it("caps open interest at half the vault", async () => {
@@ -250,14 +250,14 @@ describe("Audit fixes (2026-12-20)", () => {
     for (let i = 0; i < 4; i++) { await book.print(); await warp(15 * MIN); }
     await book.print();
     await perp.poke();
-    await perp.connect(lp).deposit(U(100_000));
+    await perp.connect(lp).deposit(U(100_000), 0);
     return ctx;
   }
 
   it("dead quotes cannot brick the book: sweep and post clear them, the bond goes back to the owner", async () => {
     const { usdc, book, prov, prov2, keeper } = await setup();
     for (let i = 0; i < 128; i++) { await book.connect(prov2).post(U(0.01), 100); await book.connect(prov2).cancel(i); }
-    await expect(book.connect(prov).post(U(2), 100)).to.be.revertedWithCustomError(book, "BookFull"); // still in their cancel delay
+    await expect(book.connect(prov).post(U(0.01), 100)).to.be.revertedWithCustomError(book, "BookFull"); // still in their cancel delay
     await warp(15 * MIN);
     const b0 = await usdc.balanceOf(prov2);
     await expect(book.connect(keeper).sweep(0)).to.emit(book, "Withdrawn"); // anyone
@@ -268,12 +268,14 @@ describe("Audit fixes (2026-12-20)", () => {
     await expect(book.connect(keeper).sweep(1)).to.be.revertedWithCustomError(book, "TooEarly"); // already closed
   });
 
-  it("a full book of live quotes: a cheaper quote replaces the most expensive one, a dearer one is refused", async () => {
+  it("a full book of live quotes: a bigger quote replaces the smallest one, tiny ones cannot push others out", async () => {
     const { book, prov, prov2 } = await setup();
-    for (let i = 0; i < 128; i++) await book.connect(prov2).post(U(3 + (i === 77 ? 1 : 0)), 1);
-    await expect(book.connect(prov).post(U(4), 1)).to.be.revertedWithCustomError(book, "BookFull");
-    await book.connect(prov).post(U(2.5), 1);
-    expect((await book.quotes(77)).closed).to.equal(true); // the $4 quote made way
+    for (let i = 0; i < 128; i++) await book.connect(prov2).post(U(i === 77 ? 2 : 3), 1);
+    await expect(book.connect(prov).post(U(1.99), 1)).to.be.revertedWithCustomError(book, "BookFull");
+    await book.connect(prov).post(U(2), 600);
+    expect((await book.quotes(77)).closed).to.equal(true); // the $2 quote made way
+    await expect(book.connect(prov2).post(U(1.9), 1)).to.be.revertedWithCustomError(book, "BookFull");
+    expect((await book.quotes(128)).closed).to.equal(false);
   });
 
   it("quotes under $0.01/h or worth under $1 are refused", async () => {
@@ -295,14 +297,14 @@ describe("Audit fixes (2026-12-20)", () => {
   it("the mark moves at most 2% per print interval, so fake cheap prints cannot drain the vault", async () => {
     const { usdc, book, perp, prov2, trader } = await honestPerp();
     const t0 = await usdc.balanceOf(trader);
-    await perp.connect(trader).open(false, H(10_000), U(5_000), 0);
+    await perp.connect(trader).open(false, H(5_000), U(5_000), 0);
     // an attacker keeps 500 h at $0.01 in the book for an hour (nobody fills them) and prints
     await book.connect(prov2).post(U(0.01), 500);
     await warp(15 * MIN);
     for (let i = 0; i < 4; i++) { await book.print(); await perp.poke(); await warp(15 * MIN); }
     const [m] = await perp.mark();
     expect(m).to.be.gte(U(2) * 90n / 100n); // an hour of fake prints: at most ~8% (it would be $0.01 without the clamp)
-    await perp.connect(trader).close(ethers.MaxUint256);
+    await perp.connect(trader).close(ethers.MaxUint256, 0);
     const profit = (await usdc.balanceOf(trader)) - t0;
     expect(profit).to.be.lt(U(2_500)); // the old contract paid out about $9,990 here
   });
@@ -323,11 +325,11 @@ describe("Audit fixes (2026-12-20)", () => {
 
   it("hedged positions do not lock LP withdrawals", async () => {
     const { perp, trader, keeper, lp } = await honestPerp();
-    await perp.connect(trader).open(true, H(10_000), U(8_000), ethers.MaxUint256);
-    await perp.connect(keeper).open(false, H(10_000), U(8_000), 0);
+    await perp.connect(trader).open(true, H(5_000), U(8_000), ethers.MaxUint256);
+    await perp.connect(keeper).open(false, H(5_000), U(8_000), 0);
     await warp(24 * HOUR); // LP money stays a day
     const s = await perp.shares(lp);
-    await perp.connect(lp).withdraw(s * 9n / 10n); // net exposure is ~0
+    await perp.connect(lp).withdraw(s * 9n / 10n, 0); // net exposure is ~0
   });
 
   it("an unresolved dispute lapses 3 days after the end; finish then pays the provider", async () => {

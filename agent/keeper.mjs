@@ -34,10 +34,12 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 // The estimate can be made just before a 15-minute boundary and mined just after it, when the mark is also written: leave room.
 const send = async (c, fn, ...args) => c[fn](...args, { gasLimit: ((await c[fn].estimateGas(...args)) * 13n) / 10n + 40_000n });
 const why = (e) => [e.shortMessage || e.message, e.error?.message].filter(Boolean).join(": ");
+// reads run in parallel, 20 at a time, so a crowd of tiny fills or traders cannot make the keeper late
+async function readAll(ids, fn) { const out = []; for (let i = 0; i < ids.length; i += 20) out.push(...(await Promise.all(ids.slice(i, i + 20).map(async (id) => [id, await fn(id)])))); return out; }
 const CRED = 600, BEAT = 300;
 const LOW_GAS = ethers.parseEther(env.KEEPER_LOW_ETH || "0.00005");
 let from = 0, scanned = Math.max(0, Number(env.KEEPER_FROM_BLOCK || dep.block || 0)), lowAt = 0;
-const traders = new Set();
+const traders = new Set(), closed = new Set();
 
 // Traders come from Opened events; the public RPC answers at most 10M blocks per getLogs.
 async function liquidations(head) {
@@ -46,9 +48,9 @@ async function liquidations(head) {
     for (const e of await perp.queryFilter(perp.filters.Opened(), scanned, to)) traders.add(e.args.trader);
     scanned = to + 1;
   }
-  for (const t of traders) {
-    if ((await perp.positions(t)).size === 0n) { traders.delete(t); continue; } // a new Opened event adds them again
-    if (!(await perp.liquidatable(t))) continue;
+  for (const [t, [pos, due]] of await readAll([...traders], (a) => Promise.all([perp.positions(a), perp.liquidatable(a)]))) {
+    if (pos.size === 0n) { traders.delete(t); continue; } // a new Opened event adds them again
+    if (!due) continue;
     try { const tx = await send(perp, "liquidate", t); await tx.wait(1, 90_000); log("liquidated", t, tx.hash); }
     catch (e) { signer.reset(); log("liquidate", t, "failed:", why(e)); }
   }
@@ -68,13 +70,13 @@ async function tick() {
     catch (e) { signer.reset(); if (!/Frozen/.test(why(e))) log("poke failed:", why(e)); }
   }
   // look at open fills only; finished or slashed ones are skipped next time
-  for (let id = from; id < Number(nFills); id++) {
-    const f = await book.fills(id);
+  const ids = []; for (let id = from; id < Number(nFills); id++) if (!closed.has(id)) ids.push(id);
+  for (const [id, f] of await readAll(ids, (i) => book.fills(i))) {
     const st = Number(f.state);
-    if (st >= 3) { if (id === from) from++; continue; }
+    if (st >= 3) { closed.add(id); while (closed.delete(from)) from++; continue; }
     let late = false;
     if (st === 0) late = now > Number(f.filledAt) + CRED;
-    else { const end = Number(await book.endOf(id)); late = now > Number(f.lastBeat) + BEAT && Number(f.lastBeat) + BEAT < end; }
+    else { const end = Number(f.startAt) + Number(f.hoursBought) * 3600; late = now > Number(f.lastBeat) + BEAT && Number(f.lastBeat) + BEAT < end; }
     if (late) {
       try { const tx = await send(book, "slash", id); await tx.wait(1, 90_000); log("slashed fill", id, tx.hash); }
       catch (e) { signer.reset(); log("slash", id, "failed:", why(e)); }

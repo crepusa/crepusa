@@ -8,7 +8,7 @@ const path = require("node:path");
 
 const STABLE = { robinhood: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168" }; // USDG, 6 decimals
 const MARKET = process.env.MARKET || "H100 80GB SXM, 1 GPU-hour";
-const SKEW_SCALE = BigInt(process.env.SKEW_SCALE_HOURS || 10_000) * 1_000_000n; // GPU-hours, 6 decimals
+const SKEW_SCALE = BigInt(process.env.SKEW_SCALE_HOURS || 100_000) * 1_000_000n; // GPU-hours, 6 decimals; 5% of it is the most one side can hold
 const SIDE_CAP = BigInt(process.env.SIDE_CAP_USD || 10_000) * 1_000_000n; // max notional per side (immutable; start small until the book is deep)
 // what the site needs to add the chain to a wallet and link the explorer
 const NET = { robinhood: { chainName: "Robinhood Chain", publicRpc: "https://rpc.mainnet.chain.robinhood.com", explorer: "https://robinhoodchain.blockscout.com" } };
